@@ -377,13 +377,13 @@ const CONFIG = {
   <!-- 3. Calendar -->
   <div class="card">
     <div class="cal-wdays">
-      <div class="cal-wday sun">日</div>
       <div class="cal-wday">月</div>
       <div class="cal-wday">火</div>
       <div class="cal-wday">水</div>
       <div class="cal-wday">木</div>
       <div class="cal-wday">金</div>
       <div class="cal-wday sat">土</div>
+      <div class="cal-wday sun">日</div>
     </div>
     <div class="cal-grid" id="calGrid">
       <div class="loading" style="grid-column:1/-1"><div class="spinner"></div><span>読み込み中...</span></div>
@@ -615,11 +615,12 @@ function renderCalendar() {
   const today    = new Date();
   const todayStr = toISO(today.getFullYear(), today.getMonth(), today.getDate());
   const firstDow = new Date(curYear, curMonth, 1).getDay();
+  const leadingBlanks = (firstDow + 6) % 7; // 月曜始まり：月=0, 火=1, ..., 日=6
   const daysInM  = new Date(curYear, curMonth+1, 0).getDate();
   const daysInP  = new Date(curYear, curMonth, 0).getDate();
   let cells = '', col = 0;
 
-  for (let i = firstDow-1; i >= 0; i--, col++) {
+  for (let i = leadingBlanks-1; i >= 0; i--, col++) {
     const d = daysInP-i, pm = curMonth===0?11:curMonth-1, py = curMonth===0?curYear-1:curYear;
     cells += buildCell(d, toISO(py,pm,d), 'other-month');
   }
@@ -763,14 +764,18 @@ function renderStats() {
 
   // GASから合計回数シートのデータが来た場合はそのまま表示
   if (statsTable.headers.length && statsTable.rows.length) {
-    const th = statsTable.headers.map(h => `<th>${h}</th>`).join('');
+    // 「合計」列より右を除外
+    const totalIdx = statsTable.headers.findIndex(h => h.includes('合計'));
+    const colLimit = totalIdx >= 0 ? totalIdx + 1 : statsTable.headers.length;
+    const headers  = statsTable.headers.slice(0, colLimit);
+    const th = headers.map(h => `<th>${h}</th>`).join('');
     const trs = statsTable.rows.map(row => {
       const name = row[0];
       const yr   = memberYear(name);
       const dotC = yr==='y1'?'var(--y1-a)':'var(--y2-a)';
-      const tds  = row.map((cell,i) => {
+      const tds  = row.slice(0, colLimit).map((cell,i) => {
         if (i===0) return `<td><div class="stats-name-cell"><span class="stats-dot" style="background:${dotC}"></span>${cell}</div></td>`;
-        const last = i===row.length-1;
+        const last = i===colLimit-1;
         return `<td class="${last?'stats-total':''}">${cell||'—'}</td>`;
       }).join('');
       return `<tr>${tds}</tr>`;
