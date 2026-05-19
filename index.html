@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>研修医 当直シフト表</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary:      #1D4ED8;
+      --primary-dk:   #1E3A8A;
+      --primary-lt:   #EFF6FF;
+      --y1-a:         #1D4ED8;
+      --y1-b:         #3B82F6;
+      --y2-a:         #1D4ED8;
+      --y2-b:         #3B82F6;
+      --surface:      #FFFFFF;
+      --bg:           #F1F5F9;
+      --text:         #0F172A;
+      --muted:        #64748B;
+      --border:       #E2E8F0;
+      --sun-bg:       #FFF1F2;
+      --sun-col:      #E11D48;
+      --sat-bg:       #EFF6FF;
+      --sat-col:      #2563EB;
+      --hol-bg:       #FFF7ED;
+      --hol-col:      #C2410C;
+      --today-bg:     #DBEAFE;
+      --today-ring:   #3B82F6;
+      --shadow:       0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
+      --shadow-md:    0 4px 12px rgba(0,0,0,.08);
+      --r:            12px;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Noto Sans JP', -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      font-size: 15px;
+    }
+
+    /* ── Header ── */
+    .app-header {
+      position: sticky; top: 0; z-index: 300;
+      height: 56px;
+      background: linear-gradient(135deg, var(--primary-dk), var(--primary));
+      color: #fff;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 1.5rem;
+      box-shadow: 0 2px 10px rgba(30,58,138,.35);
+    }
+    .header-left h1  { font-size: 1rem; font-weight: 700; }
+    .header-left p   { font-size: .7rem; opacity: .72; margin-top: 1px; }
+    .header-right    { display: flex; align-items: center; gap: .75rem; }
+    .last-updated    { font-size: .72rem; opacity: .8; }
+    .sdot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+    .sdot.ok      { background: #34D399; }
+    .sdot.loading { background: #FCD34D; animation: blink .9s infinite; }
+    .sdot.error   { background: #F87171; }
+    @keyframes blink { 0%,100%{opacity:1}50%{opacity:.3} }
+    .refresh-btn {
+      background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.28);
+      color: #fff; padding: .3rem .8rem; border-radius: 20px;
+      cursor: pointer; font-size: .78rem; font-family: inherit;
+      display: flex; align-items: center; gap: .3rem; transition: background .2s;
+    }
+    .refresh-btn:hover { background: rgba(255,255,255,.25); }
+    .spin { display: inline-block; }
+    .spin.active { animation: rot .7s linear infinite; }
+    @keyframes rot { to { transform: rotate(360deg); } }
+
+    /* ── Today banner ── */
+    .today-banner {
+      background: linear-gradient(135deg, var(--primary-dk), #1D4ED8 60%, #0369A1);
+      color: #fff;
+      display: flex; align-items: center; gap: 1.5rem;
+      padding: .7rem 1.5rem;
+      font-size: .85rem;
+    }
+    .tb-date  { font-weight: 700; white-space: nowrap; opacity: .85; font-size: .8rem; }
+    .tb-label { font-size: .65rem; font-weight: 700; letter-spacing: .08em; opacity: .65; margin-right: .3rem; }
+    .tb-pill {
+      display: inline-flex; align-items: center; gap: .3rem;
+      padding: .22rem .65rem; border-radius: 20px; font-size: .78rem; font-weight: 700;
+    }
+    .tb-pill { background: rgba(59,130,246,.2); border: 1px solid rgba(59,130,246,.45); }
+    .tb-none    { opacity: .55; font-size: .82rem; }
+    .tb-pill-y2 { background: rgba(148,163,184,.15); border: 1px solid rgba(148,163,184,.4); opacity: .8; }
+    .tt-row-y2  { opacity: .65; font-size: .8em; }
+
+    /* ── Legend ── */
+
+    /* ── Page wrap ── */
+    .page { max-width: 1080px; margin: 0 auto; padding: 1.25rem 1.25rem 2.5rem; display: flex; flex-direction: column; gap: 1.25rem; }
+
+    /* ── Card ── */
+    .card { background: var(--surface); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
+    .card-header {
+      padding: .65rem 1rem;
+      font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .09em;
+      color: var(--muted); border-bottom: 1px solid var(--border);
+    }
+
+    /* ── Month nav ── */
+    .month-nav {
+      display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+      background: var(--surface); border-radius: var(--r); box-shadow: var(--shadow);
+      padding: .75rem 1.1rem;
+    }
+    .month-title { font-size: 1.15rem; font-weight: 700; }
+    .nav-group   { display: flex; gap: .45rem; }
+    .nav-btn {
+      background: none; border: 1px solid var(--border); border-radius: 7px;
+      padding: .35rem .75rem; cursor: pointer; font-size: .8rem;
+      font-family: inherit; color: var(--text); transition: all .15s;
+    }
+    .nav-btn:hover { background: var(--primary-lt); border-color: var(--primary); color: var(--primary); }
+    .nav-btn.cur  { background: var(--primary-lt); color: var(--primary); border-color: var(--primary); }
+
+    /* ── Calendar ── */
+    .cal-wdays { display: grid; grid-template-columns: repeat(7,1fr); background: #F8FAFC; border-bottom: 1px solid var(--border); }
+    .cal-wday  { text-align: center; padding: .5rem .2rem; font-size: .7rem; font-weight: 700; letter-spacing: .06em; color: var(--muted); }
+    .cal-wday.sun { color: var(--sun-col); }
+    .cal-wday.sat { color: var(--sat-col); }
+    .cal-grid  { display: grid; grid-template-columns: repeat(7,1fr); }
+
+    .day-cell {
+      min-height: 90px;
+      border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
+      padding: .4rem .45rem; transition: background .1s;
+    }
+    .day-cell:nth-child(7n)  { border-right: none; }
+    .day-cell.other-month    { background: #FAFBFC; opacity: .38; pointer-events: none; }
+    .day-cell.sunday         { background: var(--sun-bg); }
+    .day-cell.saturday       { background: var(--sat-bg); }
+    .day-cell.holiday        { background: var(--hol-bg); }
+    .day-cell.today          { background: var(--today-bg); outline: 2px solid var(--today-ring); outline-offset: -2px; }
+    .day-cell.highlight      { background: #FEF3C7 !important; }
+
+    .day-num {
+      font-size: .8rem; font-weight: 700;
+      width: 24px; height: 24px;
+      display: flex; align-items: center; justify-content: center;
+      border-radius: 50%; margin-bottom: .3rem;
+    }
+    .day-cell.today    .day-num { background: var(--primary); color: #fff; }
+    .day-cell.sunday   .day-num { color: var(--sun-col); }
+    .day-cell.saturday .day-num { color: var(--sat-col); }
+    .day-cell.holiday  .day-num { color: var(--hol-col); }
+    .hol-mark { font-size: .56rem; color: var(--hol-col); font-weight: 700; margin-bottom: 2px; }
+
+    /* ── Today / Tomorrow card ── */
+    .tt-grid {
+      display: grid; grid-template-columns: 1fr 1fr;
+      divide-x: 1px solid var(--border);
+    }
+    .tt-col {
+      padding: .9rem 1.25rem;
+    }
+    .tt-col:first-child { border-right: 1px solid var(--border); }
+    .tt-day-label {
+      font-size: .65rem; font-weight: 700; letter-spacing: .1em;
+      color: var(--muted); text-transform: uppercase; margin-bottom: .3rem;
+    }
+    .tt-date {
+      font-size: .95rem; font-weight: 700; margin-bottom: .65rem;
+      color: var(--text);
+    }
+    .tt-date.sun { color: var(--sun-col); }
+    .tt-date.sat { color: var(--sat-col); }
+    .tt-row {
+      display: flex; align-items: center; gap: .5rem;
+      font-size: .88rem; margin-bottom: .3rem;
+    }
+    .tt-year {
+      font-size: .6rem; font-weight: 700; padding: .1rem .4rem;
+      border-radius: 3px; color: #fff; background: var(--primary);
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .tt-name { font-weight: 600; color: var(--text); }
+    .tt-empty { font-size: .85rem; color: var(--muted); }
+
+    /* ── Shift tags ── */
+    .shift-tag {
+      display: block;
+      margin-bottom: 3px;
+      padding: 2px 7px;
+      border-radius: 20px;
+      font-size: .7rem; font-weight: 700;
+      letter-spacing: .01em;
+      overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+      max-width: 100%;
+    }
+    /* 平日：白塗り・紺青の縁と文字 */
+    .shift-tag.tag-weekday {
+      background: #fff;
+      color: #1E3A8A;
+      border: 1.5px solid #1E3A8A;
+    }
+    /* 土曜：水色塗り・白文字 */
+    .shift-tag.tag-sat {
+      background: linear-gradient(135deg, #0369A1, #0EA5E9);
+      color: #fff;
+      box-shadow: 0 1px 3px rgba(3,105,161,.2);
+    }
+    /* 日・祝：赤塗り・白文字 */
+    .shift-tag.tag-sun {
+      background: linear-gradient(135deg, #B91C1C, #EF4444);
+      color: #fff;
+      box-shadow: 0 1px 3px rgba(185,28,28,.2);
+    }
+    /* 2年目（H列）：薄いスタイル */
+    .shift-tag.tag-y2 {
+      opacity: .55;
+      font-weight: 500;
+      font-size: .63rem;
+    }
+    /* 選択中メンバー */
+    .shift-tag.hl {
+      background: linear-gradient(135deg, #D97706, #F59E0B) !important;
+      color: #fff !important;
+      border: none !important;
+    }
+
+    @media (max-width: 600px) {
+      .day-cell  { min-height: 64px; padding: .3rem .25rem; }
+      .shift-tag { font-size: .61rem; padding: 2px 5px 2px 3px; }
+      .day-num   { font-size: .7rem; width: 20px; height: 20px; }
+    }
+
+    /* ── Member chips ── */
+    .chips-wrap {
+      display: flex; align-items: center; gap: .5rem; flex-wrap: wrap;
+      padding: .85rem 1rem;
+    }
+    .chip-group-label {
+      font-size: .65rem; font-weight: 700; letter-spacing: .08em;
+      color: var(--muted); white-space: nowrap;
+      padding: .2rem .5rem;
+      background: var(--bg); border-radius: 20px;
+    }
+    .chip {
+      display: inline-flex; align-items: center; gap: .3rem;
+      padding: .3rem .75rem; border-radius: 20px; border: 1.5px solid var(--border);
+      cursor: pointer; font-size: .82rem; font-weight: 500;
+      transition: all .15s; user-select: none; white-space: nowrap;
+      background: var(--surface);
+    }
+    .chip:hover          { border-color: var(--primary); color: var(--primary); background: var(--primary-lt); }
+    .chip.active         { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .chip.active-y1      { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .chip.active-y2      { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .chip-dot            { width: 8px; height: 8px; border-radius: 50%; }
+
+    /* ── Shift list ── */
+    .sl-item {
+      display: flex; align-items: center; gap: .8rem;
+      padding: .65rem 1rem; border-bottom: 1px solid var(--border);
+      transition: background .1s;
+    }
+    .sl-item:last-child { border-bottom: none; }
+    .sl-item:hover      { background: var(--primary-lt); }
+    .sl-item.past       { opacity: .42; }
+    .sl-item.is-today   { background: var(--today-bg); }
+    .sl-date  { text-align: center; min-width: 34px; }
+    .sl-day   { font-size: 1.1rem; font-weight: 800; line-height: 1; }
+    .sl-wday  { font-size: .62rem; color: var(--muted); margin-top: 1px; }
+    .sl-wday.sun { color: var(--sun-col); }
+    .sl-wday.sat { color: var(--sat-col); }
+    .sl-sep   { width: 1px; height: 26px; background: var(--border); flex-shrink: 0; }
+    .sl-names { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+    .sl-row   { display: flex; align-items: center; gap: .4rem; }
+    .sl-ytag  {
+      font-size: .6rem; font-weight: 700; padding: .1rem .35rem;
+      border-radius: 3px; color: #fff; white-space: nowrap;
+    }
+    .sl-ytag.y1 { background: var(--y1-a); }
+    .sl-ytag.y2 { background: var(--y2-a); }
+    .sl-name  { font-size: .86rem; font-weight: 600; }
+    .sl-today { font-size: .65rem; padding: .18rem .55rem; border-radius: 20px; font-weight: 700; background: var(--primary); color: #fff; }
+
+    /* ── Stats table ── */
+    .stats-wrap { overflow-x: auto; }
+    .stats-table {
+      width: 100%; border-collapse: collapse; font-size: .82rem;
+    }
+    .stats-table th {
+      padding: .55rem .7rem; background: #F8FAFC;
+      font-size: .68rem; font-weight: 700; letter-spacing: .06em;
+      color: var(--muted); text-align: center;
+      border-bottom: 2px solid var(--border);
+      white-space: nowrap;
+    }
+    .stats-table th:first-child { text-align: left; }
+    .stats-table td {
+      padding: .52rem .7rem; border-bottom: 1px solid var(--border);
+      text-align: center; color: var(--text);
+    }
+    .stats-table td:first-child { text-align: left; font-weight: 600; }
+    .stats-table tr:last-child td { border-bottom: none; }
+    .stats-table tr:hover td { background: var(--primary-lt); }
+    .stats-name-cell { display: flex; align-items: center; gap: .4rem; }
+    .stats-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .stats-total { font-weight: 700; color: var(--primary); }
+
+    /* ── Util ── */
+    .loading {
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; padding: 2.5rem 1rem; gap: .6rem;
+      color: var(--muted); font-size: .85rem;
+    }
+    .spinner {
+      width: 28px; height: 28px; border: 3px solid var(--border);
+      border-top-color: var(--primary); border-radius: 50%;
+      animation: rot .7s linear infinite;
+    }
+    .empty { padding: 1.25rem; text-align: center; color: #94A3B8; font-size: .85rem; }
+    .setup-box { padding: 2rem; text-align: center; }
+    .setup-box h3 { color: var(--primary); margin-bottom: .6rem; }
+    .setup-box p  { color: var(--muted); font-size: .84rem; line-height: 1.8; }
+    code { background: var(--bg); border: 1px solid var(--border); border-radius: 5px; padding: .1rem .4rem; font-size: .78rem; font-family: 'Menlo','Consolas',monospace; }
+  </style>
+</head>
+<body>
+
+<script>
+const CONFIG = {
+  GAS_ENDPOINT_URL: 'https://script.google.com/macros/s/AKfycbxAyMjLiacd5xoHN3eTB314V-aK6XIqY6X-2DuWOYrix12u3KwkjVFmnQrrR81gEdE/exec',
+  HOSPITAL_TITLE:   '研修医 当直シフト表',
+  SUBTITLE:         '宇都宮 2026年度',
+};
+</script>
+
+<!-- Header -->
+<header class="app-header">
+  <div class="header-left">
+    <h1 id="hTitle"></h1>
+    <p  id="hSub"></p>
+  </div>
+  <div class="header-right">
+    <span class="last-updated" id="lastUpdated"></span>
+    <button class="refresh-btn" onclick="loadData()">
+      <span class="spin" id="spinIcon">↻</span> 更新
+    </button>
+  </div>
+</header>
+
+<!-- Today banner -->
+<div class="today-banner">
+  <span class="tb-date" id="tbDate"></span>
+  <div id="tbShifts"><span class="tb-none">—</span></div>
+</div>
+
+<span id="labelF" style="display:none"></span>
+<span id="labelG" style="display:none"></span>
+
+<!-- Page -->
+<div class="page">
+
+  <!-- 1. Month nav -->
+  <div class="month-nav">
+    <button class="nav-btn" onclick="changeMonth(-1)">← 前月</button>
+    <span class="month-title" id="monthTitle"></span>
+    <div class="nav-group">
+      <button class="nav-btn cur" onclick="goToday()">今月</button>
+      <button class="nav-btn" onclick="changeMonth(1)">次月 →</button>
+    </div>
+  </div>
+
+  <!-- 2. Today / Tomorrow -->
+  <div class="card" id="ttCard">
+    <div id="ttContent"></div>
+  </div>
+
+  <!-- 3. Calendar -->
+  <div class="card">
+    <div class="cal-wdays">
+      <div class="cal-wday sun">日</div>
+      <div class="cal-wday">月</div>
+      <div class="cal-wday">火</div>
+      <div class="cal-wday">水</div>
+      <div class="cal-wday">木</div>
+      <div class="cal-wday">金</div>
+      <div class="cal-wday sat">土</div>
+    </div>
+    <div class="cal-grid" id="calGrid">
+      <div class="loading" style="grid-column:1/-1"><div class="spinner"></div><span>読み込み中...</span></div>
+    </div>
+  </div>
+
+  <!-- 3. Member chips -->
+  <div class="card">
+    <div class="card-header">メンバーで絞り込む</div>
+    <div class="chips-wrap" id="chipsWrap">
+      <div class="loading"><div class="spinner"></div></div>
+    </div>
+  </div>
+
+  <!-- 4. Shift list -->
+  <div class="card">
+    <div class="card-header" id="listTitle">当直一覧</div>
+    <div id="shiftList"><div class="loading"><div class="spinner"></div></div></div>
+  </div>
+
+  <!-- 5. Monthly stats -->
+  <div class="card" id="monthStatsCard" style="display:none">
+    <div class="card-header" id="monthStatsTitle">月間集計</div>
+    <div class="stats-wrap">
+      <table class="stats-table" id="monthStatsTable"></table>
+    </div>
+  </div>
+
+  <!-- 6. Annual stats -->
+  <div class="card" id="statsCard" style="display:none">
+    <div class="card-header">当直回数（年間集計）</div>
+    <div class="stats-wrap">
+      <table class="stats-table" id="statsTable"></table>
+    </div>
+  </div>
+
+</div><!-- /page -->
+
+<script>
+// ─────────────────────────────
+//  State
+// ─────────────────────────────
+let allShifts  = [];
+let members    = { year1: [], year2: [] };
+let holidays   = new Set();
+let statsTable = { headers: [], rows: [] };
+let monthRanges = {};
+let colFLabel  = '1年目当直';
+let colGLabel  = '2年目当直';
+let colHLabel  = '2年目当直';
+let selMember  = null;
+let curYear    = new Date().getFullYear();
+let curMonth   = new Date().getMonth();
+
+const WDAYS = ['日','月','火','水','木','金','土'];
+const pad   = n => String(n).padStart(2,'0');
+const toISO = (y,m,d) => `${y}-${pad(m+1)}-${pad(d)}`;
+
+// ─────────────────────────────
+//  Fetch
+// ─────────────────────────────
+async function loadData() {
+  setStatus('loading');
+  document.getElementById('spinIcon').classList.add('active');
+  try {
+    if (CONFIG.GAS_ENDPOINT_URL === 'YOUR_GAS_ENDPOINT_URL_HERE') throw new Error('SETUP');
+    const res  = await fetch(CONFIG.GAS_ENDPOINT_URL);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+
+    allShifts   = data.shifts      || [];
+    statsTable  = data.statsTable  || { headers:[], rows:[] };
+    monthRanges = data.monthRanges || {};
+    holidays    = new Set(data.holidays || []);
+    if (data.colFLabel) colFLabel = data.colFLabel;
+    if (data.colGLabel) colGLabel = data.colGLabel;
+    if (data.colHLabel) colHLabel = data.colHLabel;
+
+    // false/true などの無効値をフロントでも除去
+    const INVALID = new Set(['false','true','null','undefined','0','']);
+    const clean = arr => (arr||[]).filter(n => n && n.length >= 2 && !INVALID.has(String(n).toLowerCase()));
+    const raw = data.members || { year1:[], year2:[] };
+    members = { year1: clean(raw.year1), year2: clean(raw.year2) };
+
+    setStatus('ok', data.updatedAt);
+    render();
+  } catch(err) {
+    setStatus('error');
+    if (err.message === 'SETUP') {
+      document.getElementById('calGrid').innerHTML = `<div class="setup-box" style="grid-column:1/-1"><h3>⚙️ セットアップ必要</h3><p><code>CONFIG.GAS_ENDPOINT_URL</code> を設定してください。</p></div>`;
+    } else {
+      document.getElementById('calGrid').innerHTML = `<div class="empty" style="grid-column:1/-1">読み込みエラー: ${err.message}</div>`;
+    }
+  } finally {
+    document.getElementById('spinIcon').classList.remove('active');
+  }
+}
+
+function setStatus(s, upd) {
+  const el = document.getElementById('lastUpdated');
+  if (s==='ok')      el.innerHTML = `<span class="sdot ok"></span>更新: ${(upd||'').slice(11,16)}`;
+  else if (s==='loading') el.innerHTML = `<span class="sdot loading"></span>読み込み中...`;
+  else               el.innerHTML = `<span class="sdot error"></span>エラー`;
+}
+
+// ─────────────────────────────
+//  Helpers
+// ─────────────────────────────
+const shiftsOn = d => {
+  const rows = allShifts.filter(s => s.date === d);
+  if (!rows.length) return null;
+  // 同じ日付の複数行をマージ（F/G/Hそれぞれ最初に見つかった値を使う）
+  return rows.reduce((acc, s) => ({
+    ...acc,
+    colF: acc.colF || s.colF || '',
+    colG: acc.colG || s.colG || '',
+    colH: acc.colH || s.colH || '',
+  }), { date: d, colF: '', colG: '', colH: '', sheet: rows[0].sheet, isHoliday: rows[0].isHoliday });
+};
+const monthList  = () => {
+  const s = toISO(curYear,curMonth,1);
+  const e = toISO(curYear,curMonth,new Date(curYear,curMonth+1,0).getDate());
+  return allShifts.filter(s2 => s2.date >= s && s2.date <= e);
+};
+const memberYear = name => members.year1.includes(name) ? 'y1' : members.year2.includes(name) ? 'y2' : 'y1';
+
+// ─────────────────────────────
+//  Render all
+// ─────────────────────────────
+function render() {
+  document.getElementById('hTitle').textContent = CONFIG.HOSPITAL_TITLE;
+  document.getElementById('hSub').textContent   = CONFIG.SUBTITLE;
+  renderTodayBanner();
+  renderTodayTomorrow();
+  renderChips();
+  renderCalendar();
+  renderShiftList();
+  renderMonthStats();
+  renderStats();
+}
+
+// ── Today / Tomorrow card ──
+function renderTodayTomorrow() {
+  const WDAYS = ['日','月','火','水','木','金','土'];
+  const fmt = (t) => {
+    const dStr = toISO(t.getFullYear(), t.getMonth(), t.getDate());
+    const dow  = t.getDay();
+    const s    = shiftsOn(dStr);
+    const dowCls = dow===0?'sun':dow===6?'sat':'';
+    let rows = '';
+    if (s && s.colF) rows += `<div class="tt-row"><span class="tt-year">${colFLabel}</span><span class="tt-name">${s.colF}</span></div>`;
+    if (s && s.colG) rows += `<div class="tt-row"><span class="tt-year">${colGLabel}</span><span class="tt-name">${s.colG}</span></div>`;
+    if (s && s.colH) rows += `<div class="tt-row tt-row-y2"><span class="tt-year">${colHLabel}</span><span class="tt-name">${s.colH}</span></div>`;
+    if (!rows) rows = `<div class="tt-empty">当直なし</div>`;
+    return { dowCls, dateLabel: `${t.getMonth()+1}月${t.getDate()}日（${WDAYS[dow]}）`, rows };
+  };
+
+  const today    = new Date();
+  const tomorrow = new Date(today); tomorrow.setDate(today.getDate() + 1);
+  const td = fmt(today), tm = fmt(tomorrow);
+
+  document.getElementById('ttContent').innerHTML = `
+    <div class="tt-grid">
+      <div class="tt-col">
+        <div class="tt-day-label">TODAY</div>
+        <div class="tt-date ${td.dowCls}">${td.dateLabel}</div>
+        ${td.rows}
+      </div>
+      <div class="tt-col">
+        <div class="tt-day-label">TOMORROW</div>
+        <div class="tt-date ${tm.dowCls}">${tm.dateLabel}</div>
+        ${tm.rows}
+      </div>
+    </div>`;
+}
+
+// ── Today banner ──
+function renderTodayBanner() {
+  const t    = new Date();
+  const dStr = toISO(t.getFullYear(), t.getMonth(), t.getDate());
+  document.getElementById('tbDate').textContent =
+    `${t.getMonth()+1}月${t.getDate()}日（${WDAYS[t.getDay()]}）`;
+
+  const s  = shiftsOn(dStr);
+  const el = document.getElementById('tbShifts');
+  if (!s || (!s.colF && !s.colG && !s.colH)) { el.innerHTML = '<span class="tb-none">当直なし</span>'; return; }
+  let h = '';
+  if (s.colF) h += `<span class="tb-pill"><span class="tb-label">${colFLabel}</span>${s.colF}</span> `;
+  if (s.colG) h += `<span class="tb-pill"><span class="tb-label">${colGLabel}</span>${s.colG}</span> `;
+  if (s.colH) h += `<span class="tb-pill tb-pill-y2"><span class="tb-label">${colHLabel}</span>${s.colH}</span>`;
+  el.innerHTML = h;
+}
+
+// ── Member chips ──
+function renderChips() {
+  const el  = document.getElementById('chipsWrap');
+  const all = [...members.year1, ...members.year2];
+  if (!all.length) { el.innerHTML = '<span style="font-size:.8rem;color:#94A3B8">メンバーデータなし</span>'; return; }
+
+  const actAll = selMember === null;
+  let h = `<div class="chip ${actAll?'active':''}" onclick="filterMember(null)">全員</div>`;
+
+  if (members.year1.length) {
+    h += `<span class="chip-group-label">${colFLabel}</span>`;
+    members.year1.forEach(name => {
+      const act = selMember === name;
+      h += `<div class="chip ${act?'active-y1':''}" onclick="filterMember('${esc(name)}')">
+        <span class="chip-dot" style="background:${act?'rgba(255,255,255,.6)':'var(--y1-a)'}"></span>${name}
+      </div>`;
+    });
+  }
+  if (members.year2.length) {
+    h += `<span class="chip-group-label">${colGLabel}</span>`;
+    members.year2.forEach(name => {
+      const act = selMember === name;
+      h += `<div class="chip ${act?'active-y2':''}" onclick="filterMember('${esc(name)}')">
+        <span class="chip-dot" style="background:${act?'rgba(255,255,255,.6)':'var(--y2-a)'}"></span>${name}
+      </div>`;
+    });
+  }
+  el.innerHTML = h;
+}
+const esc = s => s.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+
+// ── Calendar ──
+function renderCalendar() {
+  document.getElementById('monthTitle').textContent = `${curYear}年 ${curMonth+1}月`;
+  const today    = new Date();
+  const todayStr = toISO(today.getFullYear(), today.getMonth(), today.getDate());
+  const firstDow = new Date(curYear, curMonth, 1).getDay();
+  const daysInM  = new Date(curYear, curMonth+1, 0).getDate();
+  const daysInP  = new Date(curYear, curMonth, 0).getDate();
+  let cells = '', col = 0;
+
+  for (let i = firstDow-1; i >= 0; i--, col++) {
+    const d = daysInP-i, pm = curMonth===0?11:curMonth-1, py = curMonth===0?curYear-1:curYear;
+    cells += buildCell(d, toISO(py,pm,d), 'other-month');
+  }
+  for (let d = 1; d <= daysInM; d++, col++) {
+    const dStr = toISO(curYear,curMonth,d);
+    const dow  = new Date(curYear,curMonth,d).getDay();
+    let cls = dStr===todayStr?'today':holidays.has(dStr)?'holiday':dow===0?'sunday':dow===6?'saturday':'';
+    cells += buildCell(d, dStr, cls);
+  }
+  const rem = (7 - col%7) % 7;
+  for (let d = 1; d <= rem; d++, col++) {
+    const nm = curMonth===11?0:curMonth+1, ny = curMonth===11?curYear+1:curYear;
+    cells += buildCell(d, toISO(ny,nm,d), 'other-month');
+  }
+  document.getElementById('calGrid').innerHTML = cells;
+}
+
+function buildCell(day, dStr, extraCls) {
+  const s      = shiftsOn(dStr);
+  const hasSel = selMember && s && (s.colF===selMember||s.colG===selMember);
+  const isHol  = holidays.has(dStr) && extraCls !== 'other-month';
+  const dow    = new Date(dStr).getDay();
+  const tagCls = (dow===0 || isHol) ? 'tag-sun' : dow===6 ? 'tag-sat' : 'tag-weekday';
+  let tags = '';
+  if (s) {
+    if (s.colF) {
+      const hl = selMember && s.colF===selMember;
+      tags += `<div class="shift-tag ${hl?'hl':tagCls}">${s.colF}</div>`;
+    }
+    if (s.colG) {
+      const hl = selMember && s.colG===selMember;
+      tags += `<div class="shift-tag ${hl?'hl':tagCls}">${s.colG}</div>`;
+    }
+    if (s.colH) {
+      const hl = selMember && s.colH===selMember;
+      tags += `<div class="shift-tag tag-y2 ${hl?'hl':tagCls}">${s.colH}</div>`;
+    }
+  }
+  return `<div class="day-cell ${extraCls}${hasSel?' highlight':''}">
+    <div class="day-num">${day}</div>
+    ${isHol?'<div class="hol-mark">祝</div>':''}
+    ${tags}
+  </div>`;
+}
+
+// ── Shift list ──
+function renderShiftList() {
+  const todayStr = toISO(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+  let list = monthList();
+  if (selMember) list = list.filter(s => s.colF===selMember||s.colG===selMember);
+  list = [...list].sort((a,b) => a.date.localeCompare(b.date));
+
+  document.getElementById('listTitle').textContent = selMember
+    ? `${selMember}さんの${curMonth+1}月当直`
+    : `${curMonth+1}月の当直一覧`;
+
+  if (!list.length) {
+    document.getElementById('shiftList').innerHTML = '<div class="empty">この月のデータがありません</div>';
+    return;
+  }
+  const html = list.map(s => {
+    const p    = s.date.split('-');
+    const d    = +p[2], dow = new Date(+p[0],+p[1]-1,d).getDay();
+    const past = s.date < todayStr, isT = s.date === todayStr;
+    const dc   = dow===0?'sun':dow===6?'sat':'';
+    let names  = '';
+    if (s.colF) names += `<div class="sl-row"><span class="sl-ytag y1">${colFLabel}</span><span class="sl-name">${s.colF}</span></div>`;
+    if (s.colG) names += `<div class="sl-row"><span class="sl-ytag y2">${colGLabel}</span><span class="sl-name">${s.colG}</span></div>`;
+    if (s.colH) names += `<div class="sl-row" style="opacity:.55"><span class="sl-ytag y2">${colHLabel}</span><span class="sl-name">${s.colH}</span></div>`;
+    return `<div class="sl-item${past?' past':''}${isT?' is-today':''}">
+      <div class="sl-date"><div class="sl-day">${d}</div><div class="sl-wday ${dc}">${WDAYS[dow]}</div></div>
+      <div class="sl-sep"></div>
+      <div class="sl-names">${names}</div>
+      ${isT?'<span class="sl-today">TODAY</span>':''}
+    </div>`;
+  }).join('');
+  document.getElementById('shiftList').innerHTML = html;
+}
+
+// ── Monthly stats ──
+function renderMonthStats() {
+  const card  = document.getElementById('monthStatsCard');
+  const all   = [...members.year1, ...members.year2];
+  if (!all.length || !allShifts.length) { card.style.display = 'none'; return; }
+
+  // シート名（「5月」など）で直接絞り込む
+  const sheetName    = `${curMonth + 1}月`;
+  const periodShifts = allShifts.filter(s => s.sheet === sheetName);
+
+  // 期間ラベルはGASから返ってきた実際の日付範囲を使用
+  const range      = monthRanges[sheetName];
+  const rangeLabel = range
+    ? `${range.start.slice(5).replace('-','/')} 〜 ${range.end.slice(5).replace('-','/')}`
+    : sheetName;
+
+  document.getElementById('monthStatsTitle').textContent =
+    `月間集計（${rangeLabel}）`;
+
+  if (!periodShifts.length) { card.style.display = 'none'; return; }
+
+  const counts = {};
+  periodShifts.forEach(s => {
+    const dow = new Date(s.date).getDay();
+    [s.colF, s.colG].forEach(name => {
+      if (!name) return;
+      if (!counts[name]) counts[name] = { mtw:0, thu:0, fri:0, sat:0, sun:0, total:0 };
+      if (dow >= 1 && dow <= 3) counts[name].mtw++;
+      else if (dow === 4)       counts[name].thu++;
+      else if (dow === 5)       counts[name].fri++;
+      else if (dow === 6)       counts[name].sat++;
+      else if (dow === 0)       counts[name].sun++;
+      counts[name].total++;
+    });
+  });
+
+  const names = all.filter(n => counts[n]);
+  if (!names.length) { card.style.display = 'none'; return; }
+
+  const COLS = ['名前','月火水','木','金','土','日','合計'];
+  const th   = COLS.map(h => `<th>${h}</th>`).join('');
+  const trs  = names.map(name => {
+    const c    = counts[name];
+    const yr   = memberYear(name);
+    const dotC = yr === 'y1' ? 'var(--y1-a)' : 'var(--y2-a)';
+    return `<tr>
+      <td><div class="stats-name-cell"><span class="stats-dot" style="background:${dotC}"></span>${name}</div></td>
+      <td>${c.mtw||'—'}</td><td>${c.thu||'—'}</td><td>${c.fri||'—'}</td>
+      <td>${c.sat||'—'}</td><td>${c.sun||'—'}</td>
+      <td class="stats-total">${c.total}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('monthStatsTable').innerHTML =
+    `<thead><tr>${th}</tr></thead><tbody>${trs}</tbody>`;
+  card.style.display = '';
+}
+
+// ── Stats table ──
+function renderStats() {
+  const card = document.getElementById('statsCard');
+
+  // GASから合計回数シートのデータが来た場合はそのまま表示
+  if (statsTable.headers.length && statsTable.rows.length) {
+    const th = statsTable.headers.map(h => `<th>${h}</th>`).join('');
+    const trs = statsTable.rows.map(row => {
+      const name = row[0];
+      const yr   = memberYear(name);
+      const dotC = yr==='y1'?'var(--y1-a)':'var(--y2-a)';
+      const tds  = row.map((cell,i) => {
+        if (i===0) return `<td><div class="stats-name-cell"><span class="stats-dot" style="background:${dotC}"></span>${cell}</div></td>`;
+        const last = i===row.length-1;
+        return `<td class="${last?'stats-total':''}">${cell||'—'}</td>`;
+      }).join('');
+      return `<tr>${tds}</tr>`;
+    }).join('');
+    document.getElementById('statsTable').innerHTML = `<thead><tr>${th}</tr></thead><tbody>${trs}</tbody>`;
+    card.style.display = '';
+    return;
+  }
+
+  // GASデータがない場合はシフトデータから集計
+  const all = [...members.year1, ...members.year2];
+  if (!all.length || !allShifts.length) { card.style.display='none'; return; }
+
+  const counts = {};
+  const initRow = () => ({ mtw:0, thu:0, fri:0, sat:0, sun:0, rota:0, total:0 });
+  allShifts.forEach(s => {
+    const dow = new Date(s.date).getDay();
+    [[s.colF,'F'],[s.colG,'G']].forEach(([name]) => {
+      if (!name) return;
+      if (!counts[name]) counts[name] = initRow();
+      if (dow>=1&&dow<=3) counts[name].mtw++;
+      else if (dow===4) counts[name].thu++;
+      else if (dow===5) counts[name].fri++;
+      else if (dow===6) counts[name].sat++;
+      else if (dow===0) counts[name].sun++;
+      counts[name].total++;
+    });
+  });
+
+  const COLS = ['名前','月火水','木','金','土','日','輪番日','合計回数'];
+  const th   = COLS.map(h=>`<th>${h}</th>`).join('');
+  const trs  = all.filter(n=>counts[n]).map(name => {
+    const c = counts[name], yr = memberYear(name);
+    const dotC = yr==='y1'?'var(--y1-a)':'var(--y2-a)';
+    return `<tr>
+      <td><div class="stats-name-cell"><span class="stats-dot" style="background:${dotC}"></span>${name}</div></td>
+      <td>${c.mtw}</td><td>${c.thu}</td><td>${c.fri}</td><td>${c.sat}</td><td>${c.sun}</td>
+      <td>—</td><td class="stats-total">${c.total}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('statsTable').innerHTML = `<thead><tr>${th}</tr></thead><tbody>${trs}</tbody>`;
+  card.style.display = '';
+}
+
+// ─────────────────────────────
+//  Events
+// ─────────────────────────────
+function filterMember(name) {
+  selMember = name;
+  renderChips(); renderCalendar(); renderShiftList();
+}
+function changeMonth(d) {
+  curMonth += d;
+  if (curMonth>11){curMonth=0;curYear++;}
+  if (curMonth<0) {curMonth=11;curYear--;}
+  renderCalendar(); renderShiftList(); renderMonthStats();
+}
+function goToday() {
+  const t=new Date(); curYear=t.getFullYear(); curMonth=t.getMonth();
+  renderCalendar(); renderShiftList(); renderMonthStats();
+}
+
+// ─────────────────────────────
+//  Init
+// ─────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('hTitle').textContent = CONFIG.HOSPITAL_TITLE;
+  document.getElementById('hSub').textContent   = CONFIG.SUBTITLE;
+  document.getElementById('monthTitle').textContent = `${curYear}年 ${curMonth+1}月`;
+  const t=new Date();
+  document.getElementById('tbDate').textContent = `${t.getMonth()+1}月${t.getDate()}日（${WDAYS[t.getDay()]}）`;
+  loadData();
+});
+</script>
+</body>
+</html>
