@@ -109,7 +109,7 @@
       background: var(--surface); border-radius: var(--r); box-shadow: var(--shadow);
       padding: .75rem 1.1rem;
     }
-    .month-title { font-size: 1.15rem; font-weight: 700; }
+    .month-title { font-size: 1.15rem; font-weight: 700; white-space: nowrap; }
     .nav-group   { display: flex; gap: .45rem; }
     .nav-btn {
       background: none; border: 1px solid var(--border); border-radius: 7px;
@@ -180,7 +180,7 @@
       border-radius: 3px; color: #fff; background: var(--primary);
       white-space: nowrap; flex-shrink: 0;
     }
-    .tt-name { font-weight: 600; color: var(--text); }
+    .tt-name { font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .tt-empty { font-size: .85rem; color: var(--muted); }
 
     /* ── Shift tags ── */
@@ -364,10 +364,7 @@ const CONFIG = {
   <div class="month-nav">
     <button class="nav-btn" onclick="changeMonth(-1)">← 前月</button>
     <span class="month-title" id="monthTitle"></span>
-    <div class="nav-group">
-      <button class="nav-btn cur" onclick="goToday()">今月</button>
-      <button class="nav-btn" onclick="changeMonth(1)">次月 →</button>
-    </div>
+    <button class="nav-btn" onclick="changeMonth(1)">次月 →</button>
   </div>
 
   <!-- 2. Today / Tomorrow -->
