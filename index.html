@@ -328,7 +328,7 @@
 
 <script>
 const CONFIG = {
-  GAS_ENDPOINT_URL: 'https://script.google.com/macros/s/AKfycbxAyMjLiacd5xoHN3eTB314V-aK6XIqY6X-2DuWOYrix12u3KwkjVFmnQrrR81gEdE/exec',
+  GAS_ENDPOINT_URL: 'https://script.google.com/macros/s/AKfycbyh5K1VOOAgvVOQfduXdhpSCIF37DllfP7n6BynL8wDEgFSKfJ6ggL-WLFFLze31bdO/exec',
   HOSPITAL_TITLE:   '研修医 当直シフト表',
   SUBTITLE:         '宇都宮 2026年度',
 };
@@ -463,7 +463,7 @@ async function loadData() {
 
     // false/true などの無効値をフロントでも除去
     const INVALID = new Set(['false','true','null','undefined','0','']);
-    const clean = arr => (arr||[]).filter(n => n && n.length >= 2 && !INVALID.has(String(n).toLowerCase()));
+    const clean = arr => (arr||[]).filter(n => n && n.length >= 1 && !INVALID.has(String(n).toLowerCase()));
     const raw = data.members || { year1:[], year2:[] };
     members = { year1: clean(raw.year1), year2: clean(raw.year2) };
 
